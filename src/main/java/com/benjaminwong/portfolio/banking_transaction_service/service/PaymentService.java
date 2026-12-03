@@ -29,25 +29,18 @@ public class PaymentService {
 
         log.info("Processing payment for userId={}, amount={}", request.userId(), request.amount());
 
-        PaymentEntity entity = new PaymentEntity();
-        entity.setTransactionId(UUID.randomUUID().toString());
-        entity.setUserId(request.userId());
-        entity.setAmount(request.amount());
-        entity.setCreatedAt(LocalDateTime.now());
-
-        if (request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0) {
-            entity.setStatus(StatusEnum.FAIL.name());
-        } else {
-            entity.setStatus(StatusEnum.SUCCESS.name());
-        }
+        var status = request.amount() == null || request.amount().compareTo(BigDecimal.ZERO) <= 0
+                ? StatusEnum.FAIL : StatusEnum.SUCCESS;
+        var entity = new PaymentEntity(null, UUID.randomUUID().toString(), request.userId(), request.amount(),
+                status.name(), LocalDateTime.now());
 
         return repository.save(entity)
                 .map(saved -> {
-                    log.info("Payment saved successfully transactionId={}", saved.getTransactionId());
+                    log.info("Payment saved successfully transactionId={}", saved.transactionId());
 
                     return new PaymentResp(
-                            saved.getTransactionId(),
-                            saved.getStatus()
+                            saved.transactionId(),
+                            saved.status()
                     );
                 });
     }
@@ -63,11 +56,11 @@ public class PaymentService {
                     Map<String, List<PaymentResp>> grouped =
                             payments.stream()
                                     .collect(Collectors.groupingBy(
-                                            Payment::getUserId,
+                                            PaymentEntity::userId,
                                             Collectors.mapping(
                                                     p -> new PaymentResp(
-                                                            p.getTransactionId(),
-                                                            p.getStatus()
+                                                            p.transactionId(),
+                                                            p.status()
                                                     ),
                                                     Collectors.toList()
                                             )
